@@ -1,6 +1,6 @@
 const canvas=document.getElementById('world'),ctx=canvas.getContext('2d');
 let W,H,dpr,started=false,paused=true,time=0,last=0;
-const player={x:.5,y:.68,angle:0,running:false,camera:.5,walkPhase:0};
+const player={x:.5,y:.68,angle:0,running:false,walkPhase:0};
 let keys={};let stick={x:0,y:0,active:false};let photos=[];
 function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
 function lerp(a,b,t){return a+(b-a)*t}
@@ -58,9 +58,15 @@ let cx=W*.61,cy=horizon+H*.05;ctx.fillStyle='#8d927e';ctx.fillRect(cx-H*.11,cy-H
 let target=player.x;player.camera=lerp(player.camera,target,Math.min(1,.08));
 // player stays anchored with natural foot-to-ground contact
 let py=H*(.78+player.y*.05),px=W*(.5+(player.x-player.camera)*.42);drawCharacter(px,py,H*.105,player.angle);}
-function update(dt){if(!started||paused)return;let dx=stick.x,dy=stick.y;if(keys.ArrowLeft||keys.a)dx-=1;if(keys.ArrowRight||keys.d)dx+=1;if(keys.ArrowUp||keys.w)dy-=1;if(keys.ArrowDown||keys.s)dy+=1;let m=Math.hypot(dx,dy);if(m>.1){dx/=m;dy/=m;let speed=player.running?.18:.10;player.x=Math.max(.08,Math.min(.92,player.x+dx*dt*speed));player.y=Math.max(.42,Math.min(.78,player.y+dy*dt*speed*.8));let targetAngle=Math.atan2(dx,-dy),delta=Math.atan2(Math.sin(targetAngle-player.angle),Math.cos(targetAngle-player.angle));player.angle+=delta*Math.min(1,dt*7);player.walkPhase+=dt*(player.running?15:9)} }
+function update(dt){if(!started||paused)return;let dx=stick.x,dy=stick.y;if(keys.ArrowLeft||keys.a||keys.A)dx-=1;if(keys.ArrowRight||keys.d||keys.D)dx+=1;if(keys.ArrowUp||keys.w||keys.W)dy-=1;if(keys.ArrowDown||keys.s||keys.S)dy+=1;let m=Math.hypot(dx,dy);if(m>.12){let nx=dx/m,ny=dy/m;let speed=player.running?.18:.10;player.x=Math.max(.08,Math.min(.92,player.x+nx*dt*speed));player.y=Math.max(.42,Math.min(.78,player.y+ny*dt*speed*.8));let targetAngle=Math.atan2(nx,-ny),delta=Math.atan2(Math.sin(targetAngle-player.angle),Math.cos(targetAngle-player.angle));player.angle+=delta*Math.min(1,dt*7);player.walkPhase+=dt*(player.running?15:9)} }
 function loop(t){let dt=Math.min(.033,(t-last)/1000||0);last=t;time+=dt;update(dt);draw(time);requestAnimationFrame(loop)}requestAnimationFrame(loop);
-const stickEl=document.getElementById('stick'),head=document.getElementById('stickHead');function stickMove(e){let r=stickEl.getBoundingClientRect(),p=e.touches?e.touches[0]:e;let x=p.clientX-(r.left+r.width/2),y=p.clientY-(r.top+r.width/2),l=Math.hypot(x,y),q=Math.min(l,r.width*.36);stick.x=x/l||0;stick.y=y/l||0;stick.active=true;if(l<1){stick.x=stick.y=0}head.style.transform=`translate(${stick.x*q}px,${stick.y*q}px)`}stickEl.addEventListener('pointerdown',e=>{stickEl.setPointerCapture(e.pointerId);stickMove(e)});stickEl.addEventListener('pointermove',e=>{if(stick.active)stickMove(e)});stickEl.addEventListener('pointerup',()=>{stick.active=false;stick.x=stick.y=0;head.style.transform=''});
+const stickEl=document.getElementById('stick'),head=document.getElementById('stickHead');
+function stickMove(e){let r=stickEl.getBoundingClientRect(),x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2),l=Math.hypot(x,y),radius=r.width*.36;if(l<4){stick.x=stick.y=0;head.style.transform='';return}let strength=Math.min(1,l/radius),nx=x/l,ny=y/l;stick.x=nx*strength;stick.y=ny*strength;head.style.transform=`translate(${nx*radius*strength}px,${ny*radius*strength}px)`}
+function releaseStick(e){if(e&&stick.pointerId!==undefined&&e.pointerId!==stick.pointerId)return;stick.pointerId=undefined;stick.active=false;stick.x=stick.y=0;head.style.transform=''}
+stickEl.addEventListener('pointerdown',e=>{e.preventDefault();stick.pointerId=e.pointerId;stick.active=true;stickEl.setPointerCapture(e.pointerId);stickMove(e)},{passive:false});
+stickEl.addEventListener('pointermove',e=>{if(!stick.active||e.pointerId!==stick.pointerId)return;e.preventDefault();stickMove(e)},{passive:false});
+stickEl.addEventListener('pointerup',releaseStick);stickEl.addEventListener('pointercancel',releaseStick);stickEl.addEventListener('lostpointercapture',releaseStick);
+addEventListener('blur',()=>releaseStick());
 addEventListener('keydown',e=>keys[e.key]=true);addEventListener('keyup',e=>keys[e.key]=false);document.getElementById('run').addEventListener('pointerdown',()=>player.running=true);document.getElementById('run').addEventListener('pointerup',()=>player.running=false);
 function toast(s){let e=document.getElementById('toast');e.textContent=s;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1800)}
 document.getElementById('start').onclick=()=>{started=true;paused=false;document.getElementById('title').classList.add('closed');toast('Mission started')};
